@@ -41,7 +41,7 @@ def gate_up(t):
             t1=13.02+(b-.36)*.95
             if p['burn'] and t>13.0: k=(t-t1)/.12; show=k>0; dz=(1-ease(k))*2.; ch=0; rot=None
             elif t>13.0: ch*=1-smooth(13.0,13.3,t)
-        vis(o,show); 
+        vis(o,show); [vis(k,show) for k in o.children]   # 현판 글자
         if show:
             if rot: # 자기 중심 회전 낙하
                 c=Vector(p['c']); from mathutils import Euler
