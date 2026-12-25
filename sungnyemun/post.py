@@ -53,7 +53,7 @@ if __name__=='__main__':
     if len(sys.argv)>4:
         for i in map(int,sys.argv[4].split(',')): frame(i).save(f'{OUT}_{i:04d}.jpg',quality=88)
         sys.exit()
-    p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(TL.FPS),'-i','-','-i',MUS,'-c:v','libx264','-preset','slow','-crf','17','-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-c:a','aac','-b:a','256k','-t','15','-movflags','+faststart',OUT],stdin=subprocess.PIPE)
+    p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(TL.FPS),'-i','-','-i',MUS,'-c:v','libx264','-preset','slow','-crf','23','-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-c:a','aac','-b:a','256k','-t','15','-movflags','+faststart',OUT],stdin=subprocess.PIPE)
     with Pool(4) as P:
         for b in P.imap(raw,range(NF),chunksize=2): p.stdin.write(b)
     p.stdin.close(); sys.exit(p.wait())
