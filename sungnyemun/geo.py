@@ -217,7 +217,7 @@ def gate():
             z=rf.z1+.2; X,Y=rf.A2,rf.B2
             for p,q in (((-X,-Y,z),(X,-Y,z)),((X,Y,z),(-X,Y,z)),((X,-Y,z),(X,Y,z)),((-X,Y,z),(-X,-Y,z))): put(ridge([p,q],.3,.4),lv,'ridge',.72,tuple((np.array(p)+q)/2))
     # 현판 (세로 '崇禮門')
-    mb=MB(); mb.box((0,0,0),(1.75,.16,3.3),'dark'); mb.box((0,.02,0),(2.05,.12,3.6),'blue'); pl=obj(mb,(0,uy[0]-1.95,zu+1.55)); pl.rotation_euler=(-.16,0,0); out.append(dict(o=pl,lv='up',kind='plaque',b=.995,c=(0,-6,zu+1.5),r=.5))
+    mb=MB(); mb.box((0,0,0),(1.75,.16,3.3),'dark'); mb.box((0,.02,0),(2.05,.12,3.6),'blue'); pl=obj(mb,(0,uy[0]-2.35,zu+1.0)); pl.rotation_euler=(.16,0,0); pl.scale=(.92,)*3; out.append(dict(o=pl,lv='up',kind='plaque',b=.995,c=(0,-6,zu+1.5),r=.5))
     import os
     f=bpy.data.fonts.load(os.environ['HANJA_FONT'])
     for i,ch_ in enumerate('崇禮門'):
