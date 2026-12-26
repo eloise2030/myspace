@@ -5,7 +5,7 @@ from scipy.ndimage import gaussian_filter
 from multiprocessing import Pool
 import timeline as TL
 from timeline import smooth, keys
-FD,MUS,OUT=sys.argv[1:4]; FT=os.environ['FONT_DIR']; W,H=1920,1080; NF=360; BAR=54
+FD,MUS,OUT=sys.argv[1:4]; FT=os.environ['FONT_DIR']; W,H=1920,1080; NF=TL.NF; BAR=54
 fnt=lambda f,s:ImageFont.truetype(f'{FT}/{f}.ttf',s); XB,RG='NanumMyeongjo-ExtraBold','NanumMyeongjo-Regular'
 Y,X=np.mgrid[0:H,0:W].astype(np.float32); vig=1-.42*np.clip((((X-W/2)/(W*.62))**2+((Y-H/2)/(H*.72))**2)-.25,0,1); low=np.clip((Y-H*.72)/(H*.28),0,1)
 rs=np.random.RandomState(3); SN=rs.rand(520,5); EM=rs.rand(240,5)
@@ -19,7 +19,7 @@ def text(im,xy,s,f,a,anchor='ls',track=0,shadow=True):
         for c in s: d.text((x,y),c,font=f,fill=(255,250,240,int(255*a)),anchor='l'+anchor[1]); x+=f.getlength(c)+track
     else: d.text((x,y),s,font=f,fill=(255,250,240,int(255*a)),anchor=anchor)
 def frame(i):
-    t=i/TL.FPS; im=Image.open(f'{FD}/{i:04d}.png').convert('RGB').resize((W,H),Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.6,55,2)); a=np.asarray(im,np.float32)/255
+    t=TL.at(i); im=Image.open(f'{FD}/{i:04d}.png').convert('RGB').resize((W,H),Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.6,55,2)); a=np.asarray(im,np.float32)/255
     # 블룸
     s=np.asarray(im.resize((W//4,H//4)),np.float32)/255; b=np.clip(s-.72,0,1)*1.6; k=.55+.35*(11.5<t<12.9); g=sum(gaussian_filter(b,(q,q,0))*w for q,w in((3,.5),(12,.6),(34,.7)))
     g=np.stack([np.asarray(Image.fromarray(g[...,c]).resize((W,H),Image.BILINEAR)) for c in range(3)],-1); a=1-(1-a)*(1-np.clip(g*k*(.5 if .2<TL.day(t)%1<.8 else 1.1),0,.9))
@@ -46,14 +46,14 @@ def frame(i):
     for t0,t1,y,s in TL.CAPTIONS:
         k=smooth(t0-.02,t0+.14,t)*(1-smooth(t1-.12,t1+.02,t))*(1-end)
         if k>0: text(im,(402+14*(1-smooth(t0,t0+.3,t)),y0-46),y,fnt(XB,29),k*.9); text(im,(402+14*(1-smooth(t0,t0+.3,t)),y0-3),s,fnt(XB,42),k)
-    if end>0: text(im,(W/2,y0-48),'숭례문, 615년',fnt(XB,84),end*out,'ms',10); text(im,(W/2,y0+4),'1398 — 2013',fnt(XB,32),end*out,'ms',8)
+    if end>0: text(im,(W/2,y0-48),'숭례문, 615년',fnt(XB,84),end*out,'ms',10); text(im,(W/2,y0+4),'1398 — 2013. 5. 4.' if TL.LEN>15 else '1398 — 2013',fnt(XB,32),end*out,'ms',8)
     A=im.getchannel('A'); sh=A.filter(ImageFilter.GaussianBlur(7)).point(lambda v:min(255,int(v*1.1))); bg=Image.composite(Image.new('RGB',(W,H),(0,0,0)),bg,sh.point(lambda v:int(v*.6))); return Image.composite(Image.new('RGB',(W,H),(255,250,240)),bg,A)
 def raw(i): return frame(i).tobytes()
 if __name__=='__main__':
     if len(sys.argv)>4:
         for i in map(int,sys.argv[4].split(',')): frame(i).save(f'{OUT}_{i:04d}.jpg',quality=88)
         sys.exit()
-    p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(TL.FPS),'-i','-','-i',MUS,'-c:v','libx264','-preset','slow','-crf','23','-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-c:a','aac','-b:a','256k','-t','15','-movflags','+faststart',OUT],stdin=subprocess.PIPE)
+    p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(TL.FPS),'-i','-','-i',MUS,'-c:v','libx264','-preset','slow','-crf','23','-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-c:a','aac','-b:a','256k','-t',str(TL.LEN),'-movflags','+faststart',OUT],stdin=subprocess.PIPE)
     with Pool(4) as P:
         for b in P.imap(raw,range(NF),chunksize=2): p.stdin.write(b)
     p.stdin.close(); sys.exit(p.wait())

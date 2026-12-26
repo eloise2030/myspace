@@ -388,4 +388,4 @@ for f in range(F0,F1,STEP):
     if os.environ.get("ONLY") and str(f) not in os.environ["ONLY"].split(","): continue
     p=f'{out}/{f:04d}.png'
     if os.path.exists(p): continue
-    t=f/TL.FPS; t1=time.time(); [u(t) for u in UPD]; UT=round(time.time()-t1,2); S.render.filepath=p; bpy.ops.render.render(write_still=True); print('FRAME',f,round(time.time()-t1,1),'upd',UT,'s',flush=True)
+    t=TL.at(f); t1=time.time(); [u(t) for u in UPD]; UT=round(time.time()-t1,2); S.render.filepath=p; bpy.ops.render.render(write_still=True); print('FRAME',f,round(time.time()-t1,1),'upd',UT,'s',flush=True)
