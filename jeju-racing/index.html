@@ -69,12 +69,15 @@ legend{float:left;width:84px;font-weight:600}legend+*{clear:none}
 #touch button.on{background:var(--can);color:var(--bas)}#touch .n{background:#ff7a1acc}
 .touch #map{left:auto;right:16px;top:132px;bottom:auto;width:136px;height:106px}
 .touch #dash{right:auto;left:50%;margin-left:-93px;width:186px;height:160px;bottom:0}
+#touch{gap:16px}#touch #steer{flex:1;max-width:460px;height:76px;border-radius:38px;background:#1d1b1a99;box-shadow:inset 0 0 0 2px #fffaf066;pointer-events:auto;touch-action:none;position:relative;display:flex;align-items:center;justify-content:center}
+#steer::before,#steer::after{content:"";position:absolute;top:50%;height:4px;margin-top:-2px;background:#fffaf055;left:38px;right:calc(50% + 6px)}#steer::after{left:calc(50% + 6px);right:38px}
+#steer i{width:92px;height:64px;border-radius:32px;background:var(--pap);z-index:1;transition:transform .15s;pointer-events:none}#steer.on i{background:var(--can);transition:none}
 @media(max-width:820px),(max-height:520px){
 #rank{left:12px;top:10px;width:138px}#pos b{font-size:52px}#pos span{font-size:22px}#board{margin-top:4px;height:190px}#board li{height:21px;font-size:13px;transform:translateY(calc(var(--i)*22px)) skewX(-8deg)}#board li>em{display:none}
 #laps{right:12px;top:10px}.lap{font-size:18px}.lap b{font-size:30px}#laps dl{font-size:15px;grid-template-columns:auto 72px}#laps dt{line-height:22px;font-size:13px}
 #map{width:150px;height:117px}#dash{width:203px;height:175px}}
-@media(max-width:820px) and (orientation:portrait){#menu{justify-content:end}#menu::before{width:100%;top:34%;clip-path:polygon(0 50px,100% 0,100% 100%,0 100%)}h1{font-size:54px}.touch #dash{bottom:96px}#touch button{width:60px;height:60px;font-size:12px}#touch div{gap:6px}#result{right:16px}legend{width:100%}}
-@media(max-height:520px){h1{font-size:44px}h1 br{display:none}#menu{gap:8px;justify-content:start}.keys{display:none}.touch #map{top:104px;width:110px;height:86px}#touch button{width:64px;height:64px}}
+@media(max-width:820px) and (orientation:portrait){#menu{justify-content:end}#menu::before{width:100%;top:34%;clip-path:polygon(0 50px,100% 0,100% 100%,0 100%)}h1{font-size:54px}.touch #dash{left:8px;margin:0;width:168px;height:145px;bottom:108px}.touch #touch{flex-direction:column-reverse;align-items:stretch}#touch #steer{flex:none;max-width:none}#touch .pads{justify-content:end;gap:6px}#touch button{width:60px;height:60px;font-size:12px}#result{right:16px}legend{width:100%}}
+@media(max-height:520px){h1{font-size:44px}h1 br{display:none}#menu{gap:8px;justify-content:start}.keys{display:none}.touch #map{top:104px;width:110px;height:86px}#touch button,#touch #steer{height:64px}#touch button{width:64px}#steer i{height:52px}}
 @media(max-height:520px) and (orientation:landscape){.touch #dash{left:auto;right:18px;margin:0;bottom:86px;width:130px;height:112px}}
 
 </style>
@@ -97,8 +100,8 @@ legend{float:left;width:84px;font-weight:600}legend+*{clear:none}
   <div id="lights"><i></i><i></i><i></i></div>
   <button id="bPause" aria-label="일시정지"><svg viewBox="0 0 20 20"><path d="M5 3h4v14H5zM11 3h4v14h-4z"/></svg></button>
   <div id="touch">
-    <div><button data-k="left" aria-label="왼쪽"><svg viewBox="0 0 20 20"><path d="M13 3 5 10l8 7z"/></svg></button><button data-k="right" aria-label="오른쪽"><svg viewBox="0 0 20 20"><path d="m7 3 8 7-8 7z"/></svg></button></div>
-    <div><button data-k="brake">브레이크</button><button data-k="drift">드리프트</button><button data-k="nitro" class="n">니트로</button></div>
+    <div id="steer" aria-label="조향 바: 손가락을 대고 좌우로 움직이세요"><i></i></div>
+    <div class="pads"><button data-k="brake">브레이크</button><button data-k="drift">드리프트</button><button data-k="nitro" class="n">니트로</button></div>
   </div>
 </div>
 
@@ -4269,7 +4272,21 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') setPause(!paused);
 });
 addEventListener('keyup', e => { const k = MAP[e.code]; if (k) keys[k] = 0; });
-const letGo = () => { for (const k in keys) keys[k] = 0; };
+const letGo = () => { for (const k in keys) keys[k] = 0; steerTo(0, false); };
+/* 조향 바: 손가락의 가로 위치가 곧 조향각 (가운데 = 직진, 손을 떼면 복귀) */
+let steerId = null;
+function steerTo(x, on) {
+  const bar = $('steer'), knob = bar.firstElementChild, ax = Math.abs(x);
+  keys.steer = ax < .05 ? 0 : -Math.sign(x) * ((ax - .05) / .95) ** 1.25;
+  if (!on) steerId = null;
+  bar.classList.toggle('on', on); knob.style.transform = `translateX(${x * (bar.clientWidth - knob.offsetWidth - 12) / 2}px)`;
+}
+{
+  const bar = $('steer'), move = e => { if (e.pointerId !== steerId) return; const r = bar.getBoundingClientRect(), k = bar.firstElementChild.offsetWidth + 12; steerTo(clamp((e.clientX - r.left - r.width / 2) / ((r.width - k) / 2), -1, 1), true); };
+  bar.addEventListener('pointerdown', e => { if (steerId !== null) return; e.preventDefault(); steerId = e.pointerId; try { bar.setPointerCapture(steerId); } catch { } move(e); });
+  bar.addEventListener('pointermove', move);
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(n, e => { if (e.pointerId === steerId) steerTo(0, false); });
+}
 addEventListener('blur', letGo);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); if (state === 'race' || state === 'count') setPause(true); } });
 for (const b of document.querySelectorAll('#touch button')) {
@@ -4284,8 +4301,8 @@ const GEAR = [0, 58, 102, 146, 190, 236, 330];
 function stepPlayer(c, dt) {
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = -fz, rz = fx;
   let vf = c.vx * fx + c.vz * fz, vr = c.vx * rx + c.vz * rz;
-  const sp = Math.hypot(c.vx, c.vz), st = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-  c.steer = damp(c.steer, st, st ? 5.5 : 9, dt);
+  const sp = Math.hypot(c.vx, c.vz), st = keys.steer || (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+  c.steer = damp(c.steer, st, keys.steer ? 11 : st ? 5.5 : 9, dt);
   c.thr = keys.up || (TOUCH && !keys.brake) ? 1 : 0;
   c.brake = !!keys.brake && vf > .5;
   if (keys.drift && Math.abs(c.steer) > .25 && vf > 17) c.drift = true;

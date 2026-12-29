@@ -299,7 +299,21 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') setPause(!paused);
 });
 addEventListener('keyup', e => { const k = MAP[e.code]; if (k) keys[k] = 0; });
-const letGo = () => { for (const k in keys) keys[k] = 0; };
+const letGo = () => { for (const k in keys) keys[k] = 0; steerTo(0, false); };
+/* 조향 바: 손가락의 가로 위치가 곧 조향각 (가운데 = 직진, 손을 떼면 복귀) */
+let steerId = null;
+function steerTo(x, on) {
+  const bar = $('steer'), knob = bar.firstElementChild, ax = Math.abs(x);
+  keys.steer = ax < .05 ? 0 : -Math.sign(x) * ((ax - .05) / .95) ** 1.25;
+  if (!on) steerId = null;
+  bar.classList.toggle('on', on); knob.style.transform = `translateX(${x * (bar.clientWidth - knob.offsetWidth - 12) / 2}px)`;
+}
+{
+  const bar = $('steer'), move = e => { if (e.pointerId !== steerId) return; const r = bar.getBoundingClientRect(), k = bar.firstElementChild.offsetWidth + 12; steerTo(clamp((e.clientX - r.left - r.width / 2) / ((r.width - k) / 2), -1, 1), true); };
+  bar.addEventListener('pointerdown', e => { if (steerId !== null) return; e.preventDefault(); steerId = e.pointerId; try { bar.setPointerCapture(steerId); } catch { } move(e); });
+  bar.addEventListener('pointermove', move);
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) bar.addEventListener(n, e => { if (e.pointerId === steerId) steerTo(0, false); });
+}
 addEventListener('blur', letGo);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); if (state === 'race' || state === 'count') setPause(true); } });
 for (const b of document.querySelectorAll('#touch button')) {
@@ -314,8 +328,8 @@ const GEAR = [0, 58, 102, 146, 190, 236, 330];
 function stepPlayer(c, dt) {
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = -fz, rz = fx;
   let vf = c.vx * fx + c.vz * fz, vr = c.vx * rx + c.vz * rz;
-  const sp = Math.hypot(c.vx, c.vz), st = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-  c.steer = damp(c.steer, st, st ? 5.5 : 9, dt);
+  const sp = Math.hypot(c.vx, c.vz), st = keys.steer || (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+  c.steer = damp(c.steer, st, keys.steer ? 11 : st ? 5.5 : 9, dt);
   c.thr = keys.up || (TOUCH && !keys.brake) ? 1 : 0;
   c.brake = !!keys.brake && vf > .5;
   if (keys.drift && Math.abs(c.steer) > .25 && vf > 17) c.drift = true;
