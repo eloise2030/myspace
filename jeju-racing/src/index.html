@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>탐라 그랑프리</title>
+<meta name="claude:search" content="브라우저에서 바로 하는 3D 카레이싱 게임. 제주도를 본뜬 해안 서킷에서 8대가 3랩을 겨루며, 차를 뒤에서 보는 시점에 계기판, 미니맵, 실시간 순위가 나온다. 드리프트로 니트로를 모아 추월한다. 3D racing game, car race, kart-style arcade driving.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&family=Saira+Semi+Condensed:ital,wght@1,600;1,800&display=swap">
+<style>
+/*CSS*/
+</style>
+</head>
+<body class="menu">
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <section id="rank" aria-label="순위">
+    <div id="pos"><b id="posN">8</b><span>/8</span></div>
+    <ol id="board"></ol>
+  </section>
+  <section id="laps" aria-label="랩">
+    <div class="lap">랩 <b id="lapN">1</b><span>/3</span></div>
+    <dl><dt>전체</dt><dd id="tTotal">0:00.00</dd><dt>이번 랩</dt><dd id="tLap">0:00.00</dd><dt>최고 랩</dt><dd id="tBest">-</dd></dl>
+  </section>
+  <canvas id="map" aria-label="미니맵"></canvas>
+  <canvas id="dash" aria-label="계기판"></canvas>
+  <div id="msg" role="status"></div>
+  <div id="lights"><i></i><i></i><i></i></div>
+  <button id="bPause" aria-label="일시정지"><svg viewBox="0 0 20 20"><path d="M5 3h4v14H5zM11 3h4v14h-4z"/></svg></button>
+  <div id="touch">
+    <div><button data-k="left" aria-label="왼쪽"><svg viewBox="0 0 20 20"><path d="M13 3 5 10l8 7z"/></svg></button><button data-k="right" aria-label="오른쪽"><svg viewBox="0 0 20 20"><path d="m7 3 8 7-8 7z"/></svg></button></div>
+    <div><button data-k="brake">브레이크</button><button data-k="drift">드리프트</button><button data-k="nitro" class="n">니트로</button></div>
+  </div>
+</div>
+
+<main id="menu">
+  <h1>탐라<br>그랑프리</h1>
+  <p class="sub">유채꽃밭에서 용암동굴까지, 2.9km 제주 해안 서킷 3랩</p>
+  <div class="opts">
+    <fieldset id="colors"><legend>차 색상</legend></fieldset>
+    <fieldset id="diff"><legend>상대 실력</legend><button data-d="0">초보</button><button data-d="1">보통</button><button data-d="2">고수</button></fieldset>
+  </div>
+  <button id="go" class="go" disabled>불러오는 중</button>
+  <dl class="keys">
+    <div><dt>↑ ↓ ← →</dt><dd>주행 (WASD)</dd></div>
+    <div><dt>Space</dt><dd>드리프트, 니트로 충전</dd></div>
+    <div><dt>Shift</dt><dd>니트로 발사</dd></div>
+    <div><dt>C</dt><dd>시점 전환</dd></div>
+    <div><dt>R</dt><dd>트랙 복귀</dd></div>
+    <div><dt>M / P</dt><dd>소리 / 일시정지</dd></div>
+  </dl>
+</main>
+
+<div id="pause" class="sheet" hidden><h2>일시정지</h2><button id="resume" class="go">계속 달리기</button><button id="again1">처음부터</button><button id="quit1">메뉴로</button></div>
+<div id="result" class="sheet" hidden><h2 id="rTitle"></h2><p id="rSub"></p><ol id="rList"></ol><button id="again2" class="go">다시 달리기</button><button id="quit2">메뉴로</button></div>
+
+<!--ASSETS-->
+<script>/*THREE*/</script>
+<script>
+/*GAME*/
+</script>
+</body>
+</html>
