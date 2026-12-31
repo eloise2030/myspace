@@ -280,7 +280,7 @@ function paintMe() { const c = COLORS[opt.color]; me.col = c; me.m.paint.color.s
 function resetCars() {
   cars.forEach((c, j) => {
     const [s, d] = gridPos(j), f = frame(s);
-    Object.assign(c, { s: wrapS(s), d, dist: s - S0, x: f.x + f.rx * d, z: f.z + f.rz * d, yaw: Math.atan2(-f.tx, -f.tz), v: 0, sp: 0, acc: 0, driftT: 0, vx: 0, vz: 0, dv: 0, yr: 0, steer: 0, spin: 0, roll: 0, pitch: 0, brake: false, drift: false, slip: 0, nitro: c.mine ? 35 : 0, boost: false, fin: 0, laps: [], lapT: 0, rank: j + 1, off: d, auto: !c.mine, wall: 0, rpm: .2, gear: 1, thr: 0, bump: 0, stuck: 0 });
+    Object.assign(c, { s: wrapS(s), d, dist: s - S0, x: f.x + f.rx * d, z: f.z + f.rz * d, yaw: Math.atan2(-f.tx, -f.tz), v: 0, sp: 0, acc: 0, driftT: 0, wheel: 0, vx: 0, vz: 0, dv: 0, yr: 0, steer: 0, spin: 0, roll: 0, pitch: 0, brake: false, drift: false, slip: 0, nitro: c.mine ? 35 : 0, boost: false, fin: 0, laps: [], lapT: 0, rank: j + 1, off: d, auto: !c.mine, wall: 0, rpm: .2, gear: 1, thr: 0, bump: 0, stuck: 0 });
   });
 }
 
@@ -317,10 +317,14 @@ function stepPlayer(c, dt) {
   const sp = Math.hypot(c.vx, c.vz), st = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
   c.steer = damp(c.steer, st, st ? 5.5 : 9, dt);
   c.thr = keys.up || (TOUCH && !keys.brake) ? 1 : 0;
-  c.brake = !!keys.brake && vf > .5;
+  // 커브 도움: 도로 방향은 자동으로 따라가고 화살표는 좌우 이동만 맡는다. 커브 앞에서는 알아서 감속
+  const rf = frame(c.s), off = angDiff(Math.atan2(-rf.tx, -rf.tz) - c.yaw), help = opt.assist && vf > 4 && Math.abs(off) < 1.6;
+  const safe = samp(VPROF, c.s + vf * .35), slow = help && !c.drift ? vf - safe * .80 - Math.max(0, safe - 60) * 2.7 : 0;   // 직선에서는 제한 없음
+  if (slow > 0) c.thr = 0;
+  c.brake = (!!keys.brake || slow > 1.5) && vf > .5;
   if (keys.drift && Math.abs(c.steer) > .25 && vf > 17) c.drift = true;
   else if (c.drift && (!keys.drift && Math.abs(vr) < 3.2 || vf < 11)) c.drift = false;
-  c.boost = !!keys.nitro && c.nitro > 0 && vf > 5 && (c.boost || c.nitro > 4);
+  c.boost = !!keys.nitro && slow <= 0 && c.nitro > 0 && vf > 5 && (c.boost || c.nitro > 4);
   if (c.boost) c.nitro = Math.max(0, c.nitro - 27 * dt);
   const road = Math.abs(c.d) < HW + 1.2, vmax = c.boost ? 88 : 72;
   let a = 0;
@@ -333,8 +337,16 @@ function stepPlayer(c, dt) {
   if (!road && Math.abs(vf) > 17) a -= Math.sign(vf) * (9 + Math.abs(vf) * .22);
   for (const o of cars) if (o !== c) { const g = wrapD(o.s - c.s); if (g > 4 && g < 22 && Math.abs(o.d - c.d) < 1.8 && vf > 35) { a += 3.2; break; } }   // 슬립스트림
   vf += a * dt;
-  const grip = road ? 1 : .72, ay = (c.drift ? 40 : 29) * grip, av = Math.abs(vf);
-  const yw = c.steer * Math.sign(vf) * Math.min(av / 8, ay / Math.max(av, 6));
+  const grip = road || help ? 1 : .72, ay = (c.drift ? 40 : 29) * grip, av = Math.abs(vf);
+  let yw = c.steer * Math.sign(vf) * Math.min(av / 8, ay / Math.max(av, 6));
+  c.wheel = c.steer;
+  if (help && !c.drift) {
+    let side = c.steer * clamp(5.5 / Math.max(vf, 8), .08, .4);                  // 옆으로 옮기는 각도 (왼쪽 +)
+    const edge = Math.abs(c.d) - (HW - 1.4), out = -Math.sign(c.d);              // out: 바깥으로 나가는 조향 부호
+    if (edge > 0) { if (side * out > 0) side *= Math.max(0, 1 - edge); side -= out * Math.min(.16, edge * .05); }   // 길 밖으로 나가지 않게
+    side += rf.k * vf / 8.5;                                                     // 원심력으로 밀리는 만큼 안쪽을 향함
+    const cap = ay / Math.max(av, 6); yw = clamp(rf.k * vf + (off + side) * 4.5, -cap, cap); c.wheel = clamp(yw * 9 / Math.max(vf, 9), -1, 1);
+  }
   c.yr = damp(c.yr, yw, c.drift ? 5.5 : 9, dt); c.yaw += c.yr * dt;
   const k = Math.exp(-(c.drift ? 1.75 : 8.5) * grip * dt), lost = Math.abs(vr) * (1 - k); vr *= k;
   if (vf > 0) vf += lost * (c.drift ? .55 : .25);
@@ -521,7 +533,7 @@ function hudText() {
 }
 
 /* ===== 진행 ===== */
-const opt = { color: clamp(store.get('color', 0) | 0, 0, COLORS.length - 1), diff: clamp(store.get('diff', 1) | 0, 0, 2) };
+const opt = { color: clamp(store.get('color', 0) | 0, 0, COLORS.length - 1), diff: clamp(store.get('diff', 1) | 0, 0, 2), assist: !!store.get('assist', TOUCH) };
 let state = 'load', paused = false, raceT = 0, cdT = 0, cdN = 0, doneT = 0, wrong = 0, lastRank = 8;
 function start() { snd.init(); resetCars(); letGo(); lastRank = CARS; state = 'count'; cdT = 0; cdN = 0; raceT = 0; doneT = 0; wrong = 0; paused = false; sk.a.fill(0); sg.attributes.al.needsUpdate = true; sk.last = [null, null]; camInit = false; document.body.className = document.body.className.replace(/\b(menu|done)\b/g, '').trim(); for (const i of ['pause', 'result']) $(i).hidden = true; $('lights').className = 'on'; for (const e of $('lights').children) e.className = ''; hudText(); if (document.activeElement) document.activeElement.blur(); }
 function toMenu() { state = 'menu'; paused = false; resetCars(); document.body.classList.remove('done'); document.body.classList.add('menu'); for (const i of ['pause', 'result']) $(i).hidden = true; $('lights').className = ''; camInit = false; $('go').focus(); }
@@ -560,7 +572,7 @@ function poseCar(c, dt) {
   const f = frame(c.s), m = c.m, rel = Math.cos(angDiff(c.yaw - Math.atan2(-f.tx, -f.tz))); m.g.position.set(c.x, roadY(f, c.d), c.z); m.g.rotation.set(Math.atan(f.sl) * rel, c.yaw, Math.atan(f.b) * rel);
   c.roll = damp(c.roll, clamp(-c.yr * c.v * .0022, -.07, .07), 7, dt); c.pitch = damp(c.pitch, clamp((c.acc || 0) * .0014, -.035, .025), 6, dt); const rough = Math.abs(c.d) > HW + 1 ? clamp(c.sp / 30, 0, 1) * .02 : 0;
   m.tilt.rotation.set(c.pitch + rnd(rough), 0, -c.roll + rnd(rough)); m.tilt.position.y = rnd(rough) * .8;
-  c.spin -= c.v * dt / .36; m.wheels.forEach(([st, sp], i) => { if (i < 2) st.rotation.y = c.steer * .42 * (c.drift ? -.5 : 1); sp.rotation.x = c.spin; });
+  c.spin -= c.v * dt / .36; m.wheels.forEach(([st, sp], i) => { if (i < 2) st.rotation.y = (c.mine && !c.auto ? c.wheel : c.steer) * .42 * (c.drift ? -.5 : 1); sp.rotation.x = c.spin; });
   m.tail.color.setRGB(...(c.brake ? [3, .22, .12] : [.42, .02, .015])); for (const q of m.fl) { q.visible = !!c.boost; q.scale.set(1, 1, .7 + Math.random() * .7); }
 }
 
@@ -611,7 +623,8 @@ function advance(dt) {
 async function boot() {
   const go = $('go');
   COLORS.forEach((c, i) => { const b = document.createElement('button'); b.style.backgroundColor = c; b.setAttribute('aria-label', ['빨강', '노랑', '파랑', '하양', '검정', '초록'][i]); b.onclick = () => { opt.color = i; store.set('color', i); marks(); if (me) paintMe(); }; $('colors').append(b); });
-  const marks = () => { [...$('colors').querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', i === opt.color)); for (const b of $('diff').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.d === opt.diff); };
+  const marks = () => { [...$('colors').querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', i === opt.color)); for (const b of $('diff').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.d === opt.diff); for (const b of $('assist').querySelectorAll('button')) b.setAttribute('aria-pressed', !!+b.dataset.a === opt.assist); };
+  for (const b of $('assist').querySelectorAll('button')) b.onclick = () => { opt.assist = !!+b.dataset.a; store.set('assist', opt.assist); marks(); };
   for (const b of $('diff').querySelectorAll('button')) b.onclick = () => { opt.diff = +b.dataset.d; store.set('diff', opt.diff); marks(); }; marks();
   const fonts = document.fonts?.load ? Promise.race([document.fonts.load('40px "Black Han Sans"', '한라산감귤바람의섬제주유채꽃축제탐라그랑프리출발결승'), new Promise(r => setTimeout(r, 2500))]).catch(() => 0) : 0;
   const [tb, wb, cb] = await Promise.all([unpack('track'), unpack('world'), unpack('car')]); setupTrack(JSON.parse(new TextDecoder().decode(tb)));
